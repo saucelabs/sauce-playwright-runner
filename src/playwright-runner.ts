@@ -226,6 +226,13 @@ async function run(nodeBin: string, runCfgPath: string, suiteName: string) {
     `Running Playwright ${packageInfo.dependencies?.playwright || ''}`,
   );
 
+  // On macOS 15, the arm64 bundle's WebKit comes from Cache-mac15/.
+  const browsersPath = utils.macOS15BrowsersPath(path.join(__dirname, '..'));
+  if (browsersPath) {
+    console.log(`Using browsers from ${browsersPath}`);
+    process.env.PLAYWRIGHT_BROWSERS_PATH = browsersPath;
+  }
+
   if (runCfg.Kind === 'playwright-cucumberjs') {
     const passed = await runCucumber(nodeBin, runCfg);
     zipArtifacts(runCfg);
