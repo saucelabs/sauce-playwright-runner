@@ -25,26 +25,7 @@ suites:
     params:
       browserName: "firefox"
 
-  - name: "Post Release Test (macOS 15) - chromium"
-    platformName: "macOS 15"
-    armRequired: true
-    testMatch: ['.*.js']
-    params:
-      browserName: "chromium"
-
-  - name: "Post Release Test (macOS 15) - firefox"
-    platformName: "macOS 15"
-    armRequired: true
-    testMatch: ['.*.js']
-    params:
-      browserName: "firefox"
-
-  - name: "Post Release Test (macOS 15) - webkit"
-    platformName: "macOS 15"
-    armRequired: true
-    testMatch: ['.*.js']
-    params:
-      browserName: "webkit"
+  # ARM Macs get playwright-macos-arm64.zip from the side disk: see config_mac_arm64.yml.
 
 npm:
   packages:

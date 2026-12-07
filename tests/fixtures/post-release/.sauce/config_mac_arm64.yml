@@ -12,8 +12,30 @@ playwright:
   # Then use --runner-version to specify the release you actually want to use.
   version: 1.62.1
 suites:
-  # playwright-macos-arm64.zip targets mac26-arm64, which playwright also
-  # resolves macOS 27 to.
+  # The ARM side disk installs playwright-macos-arm64.zip on every ARM Mac.
+  # macOS 15 runs WebKit from the bundle's Cache-mac15/; macOS 26 uses Cache/,
+  # which playwright also resolves macOS 27 to.
+  - name: "Post Release Test (macOS 15) - chromium"
+    platformName: "macOS 15"
+    armRequired: true
+    testMatch: ['.*.js']
+    params:
+      browserName: "chromium"
+
+  - name: "Post Release Test (macOS 15) - firefox"
+    platformName: "macOS 15"
+    armRequired: true
+    testMatch: ['.*.js']
+    params:
+      browserName: "firefox"
+
+  - name: "Post Release Test (macOS 15) - webkit"
+    platformName: "macOS 15"
+    armRequired: true
+    testMatch: ['.*.js']
+    params:
+      browserName: "webkit"
+
   - name: "Post Release Test (macOS 26) - chromium"
     platformName: "macOS 26"
     armRequired: true
