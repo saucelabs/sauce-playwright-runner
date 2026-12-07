@@ -257,8 +257,9 @@ jobs:
           if [[ ${{ matrix.os }} =~ ^macOS ]];then
             BUNDLE_URL=https://storage.googleapis.com/${{ secrets.GCS_RUNNER_BUCKET }}/playwright-macos-amd64-${{ github.run_id }}.zip
           fi
-          # macOS 26+ runs the native arm64 bundle
-          if [[ ${{ matrix.os }} = macOS26 ]];then
+          # The ARM side disk installs the arm64 bundle on every ARM Mac, so test
+          # it on all of them (the macOS 14+ suites set armRequired).
+          if [[ ${{ matrix.os }} =~ ^macOS(14|15|26)$ ]];then
             BUNDLE_URL=https://storage.googleapis.com/${{ secrets.GCS_RUNNER_BUCKET }}/playwright-macos-arm64-${{ github.run_id }}.zip
           fi
 
@@ -331,8 +332,9 @@ jobs:
           if [[ ${{ matrix.os }} =~ ^macOS ]];then
             BUNDLE_URL=https://storage.googleapis.com/${{ secrets.GCS_RUNNER_BUCKET }}/playwright-macos-amd64-${{ github.run_id }}.zip
           fi
-          # macOS 26+ runs the native arm64 bundle
-          if [[ ${{ matrix.os }} = macOS26 ]];then
+          # The ARM side disk installs the arm64 bundle on every ARM Mac, so test
+          # it on all of them (the macOS 14+ suites set armRequired).
+          if [[ ${{ matrix.os }} =~ ^macOS(14|15|26)$ ]];then
             BUNDLE_URL=https://storage.googleapis.com/${{ secrets.GCS_RUNNER_BUCKET }}/playwright-macos-arm64-${{ github.run_id }}.zip
           fi
 

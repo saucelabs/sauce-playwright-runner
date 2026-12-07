@@ -5,9 +5,13 @@ set -e
 #
 # amd64 -> playwright-macos-amd64.zip: multi-arch bundle for macOS 13-15
 #          (x64 base with arm64 Chromium/WebKit overlaid, see below).
-# arm64 -> playwright-macos-arm64.zip: native arm64 bundle for macOS 26+.
-#          Playwright caps host detection at mac26, so macOS 27 resolves to
-#          mac26-arm64 too.
+# arm64 -> playwright-macos-arm64.zip: native arm64 bundle. From runner 4.5.0
+#          the ARM side disk installs it on every ARM Mac, not only macOS 26+
+#          (DVI-6288: the macOS 27 image has no Rosetta for the amd64 bundle).
+#          Cache/ holds the mac26-arm64 browsers; Playwright caps host detection
+#          at mac26, so macOS 27 resolves to mac26-arm64 too. Cache-mac15/ holds
+#          the mac15-arm64 WebKit, which the runner uses on macOS 15
+#          (see macOS15BrowsersPath in src/utils.ts).
 #
 # The arm64 bundle cannot be folded into the amd64 one: playwright names browser
 # directories by browser and revision only, so arm64 and x64 Firefox (and
@@ -37,6 +41,38 @@ if [ "$ARCH" = "arm64" ]; then
   npx playwright install-deps chromium firefox webkit
   unset PLAYWRIGHT_HOST_PLATFORM_OVERRIDE
 
+  # macOS 15 needs its own WebKit build. Playwright builds WebKit per macOS
+  # version but installs every build into webkit-<revision>/, and macOS 15 and
+  # 26 share the revision, so the mac15 build cannot sit next to the mac26 one
+  # in Cache/. Without it, macOS 15 finds webkit-<revision>/ and runs the mac26
+  # build (minimum macOS 26.5), whose networking process crashes on the first
+  # HTTPS request ("WebKit encountered an internal error").
+  # The mac15 build goes into Cache-mac15/, which the runner points
+  # PLAYWRIGHT_BROWSERS_PATH at on macOS 15. Chromium, Firefox and
+  # ffmpeg are the same build on every macOS version, so Cache-mac15/ links to
+  # them in Cache/ instead of holding a second copy.
+  echo "--- Installing mac15-arm64 WebKit ---"
+  MAC15_CACHE="$PWD/Cache-mac15"
+  PLAYWRIGHT_BROWSERS_PATH="$MAC15_CACHE" PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=mac15-arm64 \
+    npx playwright install webkit
+  for dir in "$FINAL_CACHE"/*/; do
+    name=$(basename "$dir")
+    case "$name" in webkit-*) continue ;; esac
+    [ -e "$MAC15_CACHE/$name" ] || ln -s "../Cache/$name" "$MAC15_CACHE/$name"
+  done
+
+  # Fail if the mac15 WebKit cannot start on macOS 15, the case Cache-mac15/
+  # exists for.
+  for app_plist in "$MAC15_CACHE"/webkit-*/Playwright.app/Contents/Info.plist; do
+    min_os=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app_plist")
+    if [ "${min_os%%.*}" -gt 15 ]; then
+      echo "ERROR: $app_plist requires macOS $min_os, but Cache-mac15/" >&2
+      echo "       must hold a WebKit that runs on macOS 15." >&2
+      exit 1
+    fi
+    echo "OK: mac15 WebKit supports macOS $min_os+"
+  done
+
   # Fail if any executable in the bundle is not arm64. A browser that silently
   # falls back to an x64 build would still install fine here, then need Rosetta
   # on the VM. Only Mach-O files are checked: lipo rejects anything else, so
@@ -50,7 +86,7 @@ if [ "$ARCH" = "arm64" ]; then
       *" arm64 "*|*" arm64e "*) ;;
       *) non_arm64+="$f ($archs)"$'\n' ;;
     esac
-  done < <(find "$FINAL_CACHE" "$PWD/node" -type f -perm +111 -print0)
+  done < <(find "$FINAL_CACHE" "$MAC15_CACHE" "$PWD/node" -type f -perm +111 -print0)
   if [ -n "$non_arm64" ]; then
     echo "ERROR: non-arm64 executables in the arm64 bundle:" >&2
     echo "$non_arm64" >&2
@@ -152,6 +188,9 @@ export PLAYWRIGHT_BROWSERS_PATH="$FINAL_CACHE"
 # --- Verify ---
 echo "--- Verification: final cache contents ---"
 find "$FINAL_CACHE" -maxdepth 2 -type d | sort
+if [ "$ARCH" = "arm64" ]; then
+  ls -l "$MAC15_CACHE"
+fi
 npx playwright --version
 
 popd
